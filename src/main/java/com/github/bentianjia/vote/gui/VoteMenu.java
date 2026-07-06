@@ -3,6 +3,7 @@ package com.github.bentianjia.vote.gui;
 import com.github.bentianjia.vote.model.VoteChoice;
 import com.github.bentianjia.vote.model.VoteRecord;
 import com.github.bentianjia.vote.service.ChatWizard;
+import com.github.bentianjia.vote.service.LanguageService;
 import com.github.bentianjia.vote.service.PermissionService;
 import com.github.bentianjia.vote.service.RemovalService;
 import com.github.bentianjia.vote.service.VoteService;
@@ -18,7 +19,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,26 +33,26 @@ public final class VoteMenu implements Listener {
             37, 38, 39, 40, 41, 42, 43
     };
 
-    private final JavaPlugin plugin;
     private final VoteStore store;
     private final VoteService voteService;
     private final PermissionService permissionService;
     private final ChatWizard chatWizard;
     private final RemovalService removalService;
+    private final LanguageService languageService;
 
-    public VoteMenu(JavaPlugin plugin, VoteStore store, VoteService voteService, PermissionService permissionService,
-                    ChatWizard chatWizard, RemovalService removalService) {
-        this.plugin = plugin;
+    public VoteMenu(VoteStore store, VoteService voteService, PermissionService permissionService,
+                    ChatWizard chatWizard, RemovalService removalService, LanguageService languageService) {
         this.store = store;
         this.voteService = voteService;
         this.permissionService = permissionService;
         this.chatWizard = chatWizard;
         this.removalService = removalService;
+        this.languageService = languageService;
     }
 
     public void openList(Player player, int page) {
         if (!permissionService.canVote(player)) {
-            player.sendMessage(Text.prefix() + Text.color("&c你没有投票权限。"));
+            languageService.send(player, "error.no-vote-permission");
             return;
         }
         boolean admin = permissionService.canAdmin(player);
@@ -60,8 +60,7 @@ public final class VoteMenu implements Listener {
         int maxPage = Math.max(0, (votes.size() - 1) / LIST_SLOTS.length);
         int safePage = Math.max(0, Math.min(page, maxPage));
         ListHolder holder = new ListHolder(safePage);
-        Inventory inventory = Bukkit.createInventory(holder, 54,
-                Text.color(plugin.getConfig().getString("menu.title-prefix", "&8投票") + " &7列表"));
+        Inventory inventory = Bukkit.createInventory(holder, 54, languageService.text(player, "menu.title.list"));
         holder.inventory = inventory;
 
         fillFrame(inventory);
@@ -73,51 +72,62 @@ public final class VoteMenu implements Listener {
             }
             VoteRecord record = votes.get(voteIndex);
             holder.voteSlots.put(LIST_SLOTS[i], record.id());
-            inventory.setItem(LIST_SLOTS[i], voteItem(record, admin));
+            inventory.setItem(LIST_SLOTS[i], voteItem(player, record, admin));
         }
         if (votes.isEmpty()) {
-            inventory.setItem(22, item(Material.PAPER, "&e暂无投票", List.of("&7管理员可点击下方铁砧新建。")));
+            inventory.setItem(22, item(Material.PAPER, languageService.text(player, "menu.no-votes.name"),
+                    List.of(languageService.text(player, "menu.no-votes.lore"))));
         }
 
         if (safePage > 0) {
-            inventory.setItem(45, item(Material.ARROW, "&a上一页", List.of("&7第 " + safePage + " 页")));
+            inventory.setItem(45, item(Material.ARROW, languageService.text(player, "menu.previous.name"),
+                    List.of(languageService.text(player, "menu.previous.lore", "page", safePage))));
         }
         if (safePage < maxPage) {
-            inventory.setItem(53, item(Material.ARROW, "&a下一页", List.of("&7第 " + (safePage + 2) + " 页")));
+            inventory.setItem(53, item(Material.ARROW, languageService.text(player, "menu.next.name"),
+                    List.of(languageService.text(player, "menu.next.lore", "page", safePage + 2))));
         }
         if (admin) {
-            inventory.setItem(46, item(Material.ANVIL, "&b新建投票", List.of("&7点击后在聊天中填写内容。")));
-            inventory.setItem(47, item(Material.COMMAND_BLOCK, "&e管理员视图", List.of("&7投票详情中会显示通过命令。")));
+            inventory.setItem(46, item(Material.ANVIL, languageService.text(player, "menu.create.name"),
+                    List.of(languageService.text(player, "menu.create.lore"))));
+            inventory.setItem(47, item(Material.COMMAND_BLOCK, languageService.text(player, "menu.admin.name"),
+                    List.of(languageService.text(player, "menu.admin.lore"))));
         }
-        inventory.setItem(49, item(Material.BARRIER, "&c关闭", List.of()));
-        inventory.setItem(52, item(Material.CLOCK, "&f在线真实玩家", List.of("&7当前计入人数: " + voteService.realOnlinePlayers())));
+        inventory.setItem(49, item(Material.BARRIER, languageService.text(player, "menu.close.name"), List.of()));
+        inventory.setItem(52, item(Material.CLOCK, languageService.text(player, "menu.online.name"),
+                List.of(languageService.text(player, "menu.online.lore", "count", voteService.realOnlinePlayers()))));
 
         player.openInventory(inventory);
     }
 
     public void openDetail(Player player, VoteRecord record) {
         if (!permissionService.canVote(player)) {
-            player.sendMessage(Text.prefix() + Text.color("&c你没有投票权限。"));
+            languageService.send(player, "error.no-vote-permission");
             return;
         }
         boolean admin = permissionService.canAdmin(player);
         DetailHolder holder = new DetailHolder(record.id());
-        Inventory inventory = Bukkit.createInventory(holder, 54,
-                Text.color(plugin.getConfig().getString("menu.title-prefix", "&8投票") + " &7详情"));
+        Inventory inventory = Bukkit.createInventory(holder, 54, languageService.text(player, "menu.title.detail"));
         holder.inventory = inventory;
         fillFrame(inventory);
 
-        inventory.setItem(4, statusItem(record));
-        inventory.setItem(22, detailItem(record, admin));
-        inventory.setItem(39, item(Material.LIME_CONCRETE, "&a赞成", voteButtonLore(player, record, VoteChoice.SUPPORT)));
-        inventory.setItem(41, item(Material.RED_CONCRETE, "&c反对", voteButtonLore(player, record, VoteChoice.OPPOSE)));
-        inventory.setItem(49, item(Material.ARROW, "&e返回列表", List.of()));
+        inventory.setItem(4, statusItem(player, record));
+        inventory.setItem(22, detailItem(player, record, admin));
+        inventory.setItem(39, item(Material.LIME_CONCRETE, languageService.text(player, "menu.support.name"),
+                voteButtonLore(player, record, VoteChoice.SUPPORT)));
+        inventory.setItem(41, item(Material.RED_CONCRETE, languageService.text(player, "menu.oppose.name"),
+                voteButtonLore(player, record, VoteChoice.OPPOSE)));
+        inventory.setItem(49, item(Material.ARROW, languageService.text(player, "menu.back.name"), List.of()));
 
         if (admin) {
-            inventory.setItem(29, item(Material.NAME_TAG, "&b编辑标题", List.of("&7点击后在聊天输入新标题。")));
-            inventory.setItem(31, item(Material.OAK_SIGN, "&b编辑详情", List.of("&7点击后在聊天输入新内容。")));
-            inventory.setItem(33, item(Material.COMMAND_BLOCK, "&b编辑命令", List.of("&7点击后在聊天输入新命令。")));
-            inventory.setItem(45, item(Material.BARRIER, "&c删除投票", List.of("&7点击后仍需 /vote confirm 确认。")));
+            inventory.setItem(29, item(Material.NAME_TAG, languageService.text(player, "menu.edit-summary.name"),
+                    List.of(languageService.text(player, "menu.edit-summary.lore"))));
+            inventory.setItem(31, item(Material.OAK_SIGN, languageService.text(player, "menu.edit-details.name"),
+                    List.of(languageService.text(player, "menu.edit-details.lore"))));
+            inventory.setItem(33, item(Material.COMMAND_BLOCK, languageService.text(player, "menu.edit-commands.name"),
+                    List.of(languageService.text(player, "menu.edit-commands.lore"))));
+            inventory.setItem(45, item(Material.BARRIER, languageService.text(player, "menu.delete.name"),
+                    List.of(languageService.text(player, "menu.delete.lore"))));
         }
         player.openInventory(inventory);
     }
@@ -171,7 +181,7 @@ public final class VoteMenu implements Listener {
         VoteRecord record = store.byId(holder.voteId).orElse(null);
         if (record == null) {
             player.closeInventory();
-            player.sendMessage(Text.prefix() + Text.color("&c这个投票已经不存在。"));
+            languageService.send(player, "error.vote-missing");
             return;
         }
         if (slot == 49) {
@@ -189,16 +199,17 @@ public final class VoteMenu implements Listener {
                     : permissionService.canReject(player);
             if (!allowed) {
                 String permission = choice == VoteChoice.SUPPORT ? "vote.accept" : "vote.reject";
-                player.sendMessage(Text.prefix() + Text.color("&c你没有这个投票操作权限：&f" + permission));
+                languageService.send(player, "error.action-permission", "permission", permission);
                 return;
             }
             try {
                 voteService.castVote(player, record, choice);
-                player.sendMessage(Text.prefix() + Text.color((choice == VoteChoice.SUPPORT ? "&a已投赞成：" : "&c已投反对：")
-                        + "&f" + record.summary()));
+                languageService.send(player,
+                        choice == VoteChoice.SUPPORT ? "command.cast.support" : "command.cast.oppose",
+                        "summary", record.summary());
                 openDetail(player, record);
             } catch (IllegalArgumentException ex) {
-                player.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+                languageService.sendError(player, ex);
                 openDetail(player, record);
             }
             return;
@@ -219,89 +230,97 @@ public final class VoteMenu implements Listener {
         }
     }
 
-    private ItemStack voteItem(VoteRecord record, boolean admin) {
+    private ItemStack voteItem(Player player, VoteRecord record, boolean admin) {
         Material material = switch (record.status()) {
             case ACTIVE -> Material.WRITABLE_BOOK;
             case PASSED -> Material.EMERALD_BLOCK;
             case EXPIRED -> Material.CLOCK;
         };
         List<String> lore = new ArrayList<>();
-        lore.add(Text.color("&7状态: &f" + voteService.statusText(record)));
-        lore.add(Text.color("&7ID: &8" + record.shortId()));
-        lore.add(Text.color("&a赞成: &f" + record.supportCount() + "&7/&f" + voteService.requiredVotes(record)));
-        lore.add(Text.color("&c反对: &f" + record.opposeCount()));
-        lore.add(Text.color("&7条件: &f" + record.threshold().display()));
-        lore.add(Text.color("&7剩余: &f" + Text.formatRemaining(record.expiresAt())));
-        lore.add(Text.color("&8点击查看详情"));
+        lore.add(languageService.text(player, "menu.vote-item.status", "status", voteService.statusText(player, record)));
+        lore.add(languageService.text(player, "menu.vote-item.id", "id", record.shortId()));
+        lore.add(languageService.text(player, "menu.vote-item.support", "support", record.supportCount(),
+                "required", voteService.requiredVotes(record)));
+        lore.add(languageService.text(player, "menu.vote-item.oppose", "oppose", record.opposeCount()));
+        lore.add(languageService.text(player, "menu.vote-item.threshold", "threshold", record.threshold().display()));
+        lore.add(languageService.text(player, "menu.vote-item.remaining", "remaining",
+                languageService.remaining(player, record.expiresAt())));
+        lore.add(languageService.text(player, "menu.vote-item.click"));
         if (admin && !record.commands().isEmpty()) {
-            lore.add(Text.color("&8通过命令: &7" + String.join(" ; ", record.commands())));
+            lore.add(languageService.text(player, "menu.vote-item.commands", "commands",
+                    String.join(" ; ", record.commands())));
         }
-        return item(material, "&b" + record.summary(), lore);
+        return item(material, languageService.render(player, "&b" + record.summary()), lore);
     }
 
-    private ItemStack statusItem(VoteRecord record) {
+    private ItemStack statusItem(Player player, VoteRecord record) {
         List<String> lore = new ArrayList<>();
-        lore.add(Text.color("&7创建者: &f" + record.creatorName()));
-        lore.add(Text.color("&7创建时间: &f" + Text.formatMillis(record.createdAt())));
-        lore.add(Text.color("&7截止: &f" + (record.expiresAt() == null ? "无" : Text.formatMillis(record.expiresAt()))));
-        lore.add(Text.color("&7条件: &f" + record.threshold().display()));
-        lore.add(Text.color("&a赞成: &f" + record.supportCount() + "&7/&f" + voteService.requiredVotes(record)));
-        lore.add(Text.color("&c反对: &f" + record.opposeCount()));
-        return item(record.isActive() ? Material.ENDER_EYE : Material.BOOK, "&e" + voteService.statusText(record), lore);
+        lore.add(languageService.text(player, "menu.status.creator", "creator", record.creatorName()));
+        lore.add(languageService.text(player, "menu.status.created", "time", Text.formatMillis(record.createdAt())));
+        lore.add(languageService.text(player, "menu.status.expires", "time",
+                record.expiresAt() == null ? languageService.plain(player, "common.none") : Text.formatMillis(record.expiresAt())));
+        lore.add(languageService.text(player, "menu.vote-item.threshold", "threshold", record.threshold().display()));
+        lore.add(languageService.text(player, "menu.vote-item.support", "support", record.supportCount(),
+                "required", voteService.requiredVotes(record)));
+        lore.add(languageService.text(player, "menu.vote-item.oppose", "oppose", record.opposeCount()));
+        return item(record.isActive() ? Material.ENDER_EYE : Material.BOOK,
+                languageService.render(player, "&e" + voteService.statusText(player, record)), lore);
     }
 
-    private ItemStack detailItem(VoteRecord record, boolean admin) {
+    private ItemStack detailItem(Player player, VoteRecord record, boolean admin) {
         List<String> lore = new ArrayList<>();
-        lore.add(Text.color("&8悬浮查看，点击发送到你的聊天栏。"));
+        lore.add(languageService.text(player, "menu.detail.hover"));
         lore.add("");
-        lore.addAll(Text.wrapLore(record.details(), 28, "&f"));
+        lore.addAll(languageService.wrap(player, record.details(), 28, "&f"));
         if (admin) {
             lore.add("");
-            lore.add(Text.color("&8通过后执行命令："));
+            lore.add(languageService.text(player, "menu.detail.commands-header"));
             if (record.commands().isEmpty()) {
-                lore.add(Text.color("&7无"));
+                lore.add(languageService.render(player, "&7" + languageService.plain(player, "common.none")));
             } else {
                 for (String command : record.commands()) {
-                    lore.addAll(Text.wrapLore(command, 28, "&7"));
+                    lore.addAll(languageService.wrap(player, command, 28, "&7"));
                 }
             }
         }
-        return item(Material.BOOK, "&f" + record.summary(), lore);
+        return item(Material.BOOK, languageService.render(player, "&f" + record.summary()), lore);
     }
 
     private List<String> voteButtonLore(Player player, VoteRecord record, VoteChoice target) {
         List<String> lore = new ArrayList<>();
         if (!record.isActive()) {
-            lore.add(Text.color("&7投票已结束。"));
+            lore.add(languageService.text(player, "menu.vote-ended"));
             return lore;
         }
         boolean allowed = target == VoteChoice.SUPPORT
                 ? permissionService.canAccept(player)
                 : permissionService.canReject(player);
         if (!allowed) {
-            lore.add(Text.color("&c你没有这个操作权限。"));
+            lore.add(languageService.text(player, "menu.vote-denied"));
             return lore;
         }
         VoteChoice current = record.voteOf(player.getUniqueId());
-        lore.add(Text.color("&7点击投" + (target == VoteChoice.SUPPORT ? "赞成" : "反对") + "票。"));
+        lore.add(languageService.text(player, "menu.vote-click", "choice",
+                languageService.plain(player, target == VoteChoice.SUPPORT ? "choice.support" : "choice.oppose")));
         if (current == target) {
-            lore.add(Text.color("&e你当前选择了这一项。"));
+            lore.add(languageService.text(player, "menu.vote-current"));
         } else if (current != null) {
-            lore.add(Text.color("&7点击后会覆盖你之前的选择。"));
+            lore.add(languageService.text(player, "menu.vote-overwrite"));
         }
         return lore;
     }
 
     private void sendDetails(Player player, VoteRecord record) {
-        player.sendMessage(Text.prefix() + Text.color("&e投票：&f" + record.summary()));
-        player.sendMessage(Text.color("&7状态: &f" + voteService.statusText(record)
-                + " &7赞成: &a" + record.supportCount() + "&7/&f" + voteService.requiredVotes(record)
-                + " &7反对: &c" + record.opposeCount()));
-        for (String line : Text.wrapLore(record.details(), 80, "&f")) {
+        player.sendMessage(languageService.message(player, "detail.chat.title", "summary", record.summary()));
+        player.sendMessage(languageService.text(player, "detail.chat.stats", "status", voteService.statusText(player, record),
+                "support", record.supportCount(), "required", voteService.requiredVotes(record),
+                "oppose", record.opposeCount()));
+        for (String line : languageService.wrap(player, record.details(), 80, "&f")) {
             player.sendMessage(line);
         }
         if (permissionService.canAdmin(player) && !record.commands().isEmpty()) {
-            player.sendMessage(Text.color("&8通过命令: &7" + String.join(" ; ", record.commands())));
+            player.sendMessage(languageService.text(player, "detail.chat.commands", "commands",
+                    String.join(" ; ", record.commands())));
         }
     }
 

@@ -7,7 +7,7 @@ $build = Join-Path $root "build"
 $classes = Join-Path $build "classes"
 $libs = Join-Path $build "libs"
 $sourcesFile = Join-Path $build "sources.txt"
-$apiVersion = "1.21.4-R0.1-SNAPSHOT"
+$apiVersion = "1.21.11-R0.1-SNAPSHOT"
 $metadataUrl = "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/$apiVersion/maven-metadata.xml"
 $apiJar = Join-Path $deps "paper-api-$apiVersion.jar"
 
@@ -47,27 +47,27 @@ if (-not (Test-Path $apiJar)) {
 $compileDependencies = @(
     (Get-MavenJar "org.jetbrains" "annotations" "24.1.0"),
     (Get-MavenJar "org.jspecify" "jspecify" "1.0.0"),
-    (Get-MavenJar "org.checkerframework" "checker-qual" "3.33.0"),
+    (Get-MavenJar "org.checkerframework" "checker-qual" "3.49.2"),
     (Get-MavenJar "com.google.guava" "guava" "33.3.1-jre"),
     (Get-MavenJar "com.google.code.gson" "gson" "2.11.0"),
     (Get-MavenJar "org.yaml" "snakeyaml" "2.2"),
     (Get-MavenJar "org.joml" "joml" "1.10.8"),
     (Get-MavenJar "com.googlecode.json-simple" "json-simple" "1.1.1"),
     (Get-MavenJar "it.unimi.dsi" "fastutil" "8.5.15"),
-    (Get-MavenJar "org.apache.logging.log4j" "log4j-api" "2.17.1"),
-    (Get-MavenJar "org.slf4j" "slf4j-api" "2.0.9"),
+    (Get-MavenJar "org.apache.logging.log4j" "log4j-api" "2.24.1"),
+    (Get-MavenJar "org.slf4j" "slf4j-api" "2.0.16"),
     (Get-MavenJar "com.mojang" "brigadier" "1.3.10"),
-    (Get-MavenJar "net.md-5" "bungeecord-chat" "1.20-R0.2-deprecated+build.19"),
+    (Get-MavenJar "net.md-5" "bungeecord-chat" "1.21-R0.2-deprecated+build.21"),
     (Get-MavenJar "org.apache.maven" "maven-resolver-provider" "3.9.6"),
     (Get-MavenJar "net.kyori" "examination-api" "1.3.0"),
-    (Get-MavenJar "net.kyori" "adventure-api" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-key" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-minimessage" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-serializer-gson" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-serializer-json" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-serializer-legacy" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-serializer-plain" "4.20.0"),
-    (Get-MavenJar "net.kyori" "adventure-text-logger-slf4j" "4.20.0")
+    (Get-MavenJar "net.kyori" "adventure-api" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-key" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-minimessage" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-serializer-gson" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-serializer-json" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-serializer-legacy" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-serializer-plain" "4.26.1"),
+    (Get-MavenJar "net.kyori" "adventure-text-logger-slf4j" "4.26.1")
 )
 
 if (Test-Path $classes) {
@@ -91,7 +91,7 @@ if (Test-Path $resources) {
     Copy-Item -Path (Join-Path $resources "*") -Destination $classes -Recurse -Force
 }
 
-$jarPath = Join-Path $libs "Vote-1.0.1.jar"
+$jarPath = Join-Path $libs "Vote-1.1.0.jar"
 if (Test-Path $jarPath) {
     Remove-Item -Force $jarPath
 }

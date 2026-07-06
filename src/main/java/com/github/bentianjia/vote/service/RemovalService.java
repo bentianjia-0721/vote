@@ -2,7 +2,7 @@ package com.github.bentianjia.vote.service;
 
 import com.github.bentianjia.vote.model.VoteRecord;
 import com.github.bentianjia.vote.storage.VoteStore;
-import com.github.bentianjia.vote.util.Text;
+import com.github.bentianjia.vote.util.VoteException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -14,29 +14,30 @@ public final class RemovalService {
     private static final long CONFIRM_WINDOW_MILLIS = 30_000L;
 
     private final VoteStore store;
+    private final LanguageService languageService;
     private final Map<String, PendingRemoval> pending = new HashMap<>();
 
-    public RemovalService(VoteStore store) {
+    public RemovalService(VoteStore store, LanguageService languageService) {
         this.store = store;
+        this.languageService = languageService;
     }
 
     public void request(CommandSender sender, VoteRecord record) {
         pending.put(senderKey(sender), new PendingRemoval(record.id(), System.currentTimeMillis() + CONFIRM_WINDOW_MILLIS));
-        sender.sendMessage(Text.prefix() + Text.color("&e确认删除投票 &f" + record.summary()
-                + "&e？请在 30 秒内输入 &b/vote confirm&e。"));
+        languageService.send(sender, "removal.request", "summary", record.summary());
     }
 
     public VoteRecord confirm(CommandSender sender) {
         String key = senderKey(sender);
         PendingRemoval removal = pending.remove(key);
         if (removal == null) {
-            throw new IllegalArgumentException("没有待确认的删除操作。");
+            throw new VoteException("error.no-pending-removal");
         }
         if (System.currentTimeMillis() > removal.expiresAt()) {
-            throw new IllegalArgumentException("删除确认已超时，请重新输入 /vote remove。");
+            throw new VoteException("error.removal-timeout");
         }
         VoteRecord record = store.byId(removal.voteId())
-                .orElseThrow(() -> new IllegalArgumentException("待删除的投票已经不存在。"));
+                .orElseThrow(() -> new VoteException("error.delete-missing"));
         store.remove(record.id());
         store.save();
         return record;
@@ -53,4 +54,3 @@ public final class RemovalService {
     private record PendingRemoval(String voteId, long expiresAt) {
     }
 }
-

@@ -3,18 +3,19 @@ package com.github.bentianjia.vote.command;
 import com.github.bentianjia.vote.gui.VoteMenu;
 import com.github.bentianjia.vote.model.VoteChoice;
 import com.github.bentianjia.vote.model.VoteRecord;
+import com.github.bentianjia.vote.service.LanguageService;
 import com.github.bentianjia.vote.service.PermissionService;
 import com.github.bentianjia.vote.service.RemovalService;
 import com.github.bentianjia.vote.service.VoteService;
 import com.github.bentianjia.vote.storage.VoteStore;
 import com.github.bentianjia.vote.util.CommandParsers;
 import com.github.bentianjia.vote.util.Text;
+import com.github.bentianjia.vote.util.VoteException;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,32 +23,33 @@ import java.util.Locale;
 import java.util.Optional;
 
 public final class VoteCommand implements CommandExecutor, TabCompleter {
-    private final JavaPlugin plugin;
     private final VoteStore store;
     private final VoteService voteService;
     private final VoteMenu voteMenu;
     private final PermissionService permissionService;
     private final RemovalService removalService;
+    private final LanguageService languageService;
 
-    public VoteCommand(JavaPlugin plugin, VoteStore store, VoteService voteService, VoteMenu voteMenu,
-                       PermissionService permissionService, RemovalService removalService) {
-        this.plugin = plugin;
+    public VoteCommand(VoteStore store, VoteService voteService, VoteMenu voteMenu,
+                       PermissionService permissionService, RemovalService removalService,
+                       LanguageService languageService) {
         this.store = store;
         this.voteService = voteService;
         this.voteMenu = voteMenu;
         this.permissionService = permissionService;
         this.removalService = removalService;
+        this.languageService = languageService;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(Text.prefix() + "控制台请使用 /vote list。");
+                languageService.send(sender, "error.console-use-list");
                 return true;
             }
             if (!permissionService.canVote(player)) {
-                player.sendMessage(Text.prefix() + Text.color("&c你没有投票权限。"));
+                languageService.send(player, "error.no-vote-permission");
                 return true;
             }
             voteMenu.openList(player, 0);
@@ -66,7 +68,7 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
             case "reject", "no", "deny", "oppose", "refuse", "反对", "拒绝", "否决" ->
                     castByCommand(sender, args, VoteChoice.OPPOSE);
             default -> {
-                sender.sendMessage(Text.prefix() + Text.color("&c未知子命令。输入 &f/vote &c打开菜单，或使用 &f/vote accept/reject <标题或ID>&c。"));
+                languageService.send(sender, "error.unknown-subcommand");
                 yield true;
             }
         };
@@ -74,7 +76,7 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
 
     private boolean castByCommand(CommandSender sender, String[] args, VoteChoice choice) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Text.prefix() + Text.color("&c控制台不能参与投票。"));
+            languageService.send(sender, "error.console-cannot-vote");
             return true;
         }
         boolean allowed = choice == VoteChoice.SUPPORT
@@ -82,16 +84,16 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
                 : permissionService.canReject(player);
         if (!allowed) {
             String permission = choice == VoteChoice.SUPPORT ? "vote.accept" : "vote.reject";
-            player.sendMessage(Text.prefix() + Text.color("&c你没有这个投票操作权限：&f" + permission));
+            languageService.send(player, "error.action-permission", "permission", permission);
             return true;
         }
         try {
             VoteRecord record = resolveVoteTarget(args, 1);
             voteService.castVote(player, record, choice);
-            player.sendMessage(Text.prefix() + Text.color((choice == VoteChoice.SUPPORT ? "&a已投赞成：" : "&c已投反对：")
-                    + "&f" + record.summary()));
+            languageService.send(player, choice == VoteChoice.SUPPORT ? "command.cast.support" : "command.cast.oppose",
+                    "summary", record.summary());
         } catch (IllegalArgumentException ex) {
-            player.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(player, ex);
         }
         return true;
     }
@@ -103,10 +105,9 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
         try {
             CommandParsers.CreateVoteInput input = CommandParsers.parseCreate(args);
             VoteRecord record = voteService.createVote(sender, input);
-            sender.sendMessage(Text.prefix() + Text.color("&a已创建投票：&f" + record.summary()
-                    + " &7ID: " + record.shortId()));
+            languageService.send(sender, "command.created", "summary", record.summary(), "id", record.shortId());
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(sender, ex);
         }
         return true;
     }
@@ -118,13 +119,13 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
         try {
             CommandParsers.EditVoteInput input = CommandParsers.parseEdit(args);
             if (input.isEmpty()) {
-                throw new IllegalArgumentException("请至少修改 summary、details、command、timeout 或 amount 一项。");
+                throw new VoteException("error.edit-empty");
             }
             VoteRecord record = findVote(input.target());
             voteService.editVote(record, input);
-            sender.sendMessage(Text.prefix() + Text.color("&a已编辑投票：&f" + record.summary()));
+            languageService.send(sender, "command.edited", "summary", record.summary());
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(sender, ex);
         }
         return true;
     }
@@ -134,14 +135,14 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length < 2) {
-            sender.sendMessage(Text.prefix() + Text.color("&c用法：/vote remove <标题或ID>"));
+            languageService.send(sender, "error.remove-usage");
             return true;
         }
         String target = Text.join(args, 1, args.length);
         try {
             removalService.request(sender, findVote(target));
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(sender, ex);
         }
         return true;
     }
@@ -152,9 +153,9 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
         }
         try {
             VoteRecord removed = removalService.confirm(sender);
-            sender.sendMessage(Text.prefix() + Text.color("&a已删除投票：&f" + removed.summary()));
+            languageService.send(sender, "command.removed", "summary", removed.summary());
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(sender, ex);
         }
         return true;
     }
@@ -164,15 +165,16 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         List<VoteRecord> votes = store.allVotes();
-        sender.sendMessage(Text.prefix() + Text.color("&e投票列表，共 &f" + votes.size() + " &e项："));
+        languageService.send(sender, "command.list.header", "count", votes.size());
         for (VoteRecord record : votes) {
             int required = voteService.requiredVotes(record);
-            sender.sendMessage(Text.color("&7- &b" + record.shortId() + " &f" + record.summary()
-                    + " &8[" + voteService.statusText(record) + "] &a赞成 "
-                    + record.supportCount() + "/" + required + " &c反对 " + record.opposeCount()
-                    + " &7条件 " + record.threshold().display()));
+            sender.sendMessage(languageService.text(sender, "command.list.item", "id", record.shortId(),
+                    "summary", record.summary(), "status", voteService.statusText(sender, record),
+                    "support", record.supportCount(), "required", required, "oppose", record.opposeCount(),
+                    "threshold", record.threshold().display()));
             if (!record.commands().isEmpty()) {
-                sender.sendMessage(Text.color("  &8命令: &7" + String.join(" ; ", record.commands())));
+                sender.sendMessage(languageService.text(sender, "command.list.command", "commands",
+                        String.join(" ; ", record.commands())));
             }
         }
         return true;
@@ -180,7 +182,7 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
 
     private VoteRecord findVote(String target) {
         Optional<VoteRecord> record = store.find(target);
-        return record.orElseThrow(() -> new IllegalArgumentException("找不到唯一投票：" + target + "。请使用 /vote list 查看 ID。"));
+        return record.orElseThrow(() -> new VoteException("error.find-unique", "target", target));
     }
 
     private VoteRecord resolveVoteTarget(String[] args, int start) {
@@ -194,10 +196,10 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (activeVotes.isEmpty()) {
-            throw new IllegalArgumentException("当前没有进行中的投票。");
+            throw new VoteException("error.no-active-votes");
         }
         if (activeVotes.size() > 1) {
-            throw new IllegalArgumentException("当前有多个投票，请使用 /vote accept <标题或ID> 或 /vote reject <标题或ID>。");
+            throw new VoteException("error.multiple-active-votes");
         }
         return activeVotes.get(0);
     }
@@ -206,7 +208,7 @@ public final class VoteCommand implements CommandExecutor, TabCompleter {
         if (permissionService.canAdmin(sender)) {
             return true;
         }
-        sender.sendMessage(Text.prefix() + Text.color("&c这个操作需要 OP 等级 >= 2 或 vote.admin 权限。"));
+        languageService.send(sender, "error.admin-required");
         return false;
     }
 

@@ -5,7 +5,7 @@ import com.github.bentianjia.vote.model.VoteThreshold;
 import com.github.bentianjia.vote.storage.VoteStore;
 import com.github.bentianjia.vote.util.CommandParsers;
 import com.github.bentianjia.vote.util.DurationParser;
-import com.github.bentianjia.vote.util.Text;
+import com.github.bentianjia.vote.util.VoteException;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -23,19 +23,22 @@ public final class ChatWizard implements Listener {
     private final JavaPlugin plugin;
     private final VoteService voteService;
     private final VoteStore voteStore;
+    private final LanguageService languageService;
     private final Map<UUID, Session> sessions = new HashMap<>();
 
-    public ChatWizard(JavaPlugin plugin, VoteService voteService, VoteStore voteStore) {
+    public ChatWizard(JavaPlugin plugin, VoteService voteService, VoteStore voteStore,
+                      LanguageService languageService) {
         this.plugin = plugin;
         this.voteService = voteService;
         this.voteStore = voteStore;
+        this.languageService = languageService;
     }
 
     public void startCreate(Player player) {
         player.closeInventory();
         Session session = Session.create();
         sessions.put(player.getUniqueId(), session);
-        player.sendMessage(Text.prefix() + Text.color("&e开始创建投票。输入 &ccancel &e或 &c取消 &e可退出。"));
+        languageService.send(player, "wizard.create.start");
         promptCreate(player, session);
     }
 
@@ -43,11 +46,11 @@ public final class ChatWizard implements Listener {
         player.closeInventory();
         sessions.put(player.getUniqueId(), Session.edit(record.id(), field));
         String label = switch (field) {
-            case SUMMARY -> "新标题";
-            case DETAILS -> "新详细内容";
-            case COMMANDS -> "新通过命令，不用加 /，用 ; 分隔，输入 none 清空";
+            case SUMMARY -> languageService.plain(player, "wizard.edit.summary");
+            case DETAILS -> languageService.plain(player, "wizard.edit.details");
+            case COMMANDS -> languageService.plain(player, "wizard.edit.commands");
         };
-        player.sendMessage(Text.prefix() + Text.color("&e请输入" + label + "。输入 &ccancel &e或 &c取消 &e可退出。"));
+        languageService.send(player, "wizard.edit.prompt", "label", label);
     }
 
     @SuppressWarnings("deprecation")
@@ -70,7 +73,7 @@ public final class ChatWizard implements Listener {
         String trimmed = message.trim();
         if (trimmed.equalsIgnoreCase("cancel") || trimmed.equalsIgnoreCase("取消")) {
             sessions.remove(player.getUniqueId());
-            player.sendMessage(Text.prefix() + Text.color("&7已取消。"));
+            languageService.send(player, "wizard.cancelled");
             return;
         }
         try {
@@ -80,7 +83,7 @@ public final class ChatWizard implements Listener {
                 handleEdit(player, session, trimmed);
             }
         } catch (IllegalArgumentException ex) {
-            player.sendMessage(Text.prefix() + Text.color("&c" + ex.getMessage()));
+            languageService.sendError(player, ex);
             if (session.mode == Mode.CREATE) {
                 promptCreate(player, session);
             }
@@ -91,7 +94,7 @@ public final class ChatWizard implements Listener {
         switch (session.createStep) {
             case SUMMARY -> {
                 if (message.isBlank()) {
-                    throw new IllegalArgumentException("标题不能为空。");
+                    throw new VoteException("error.summary-empty");
                 }
                 session.summary = message;
                 session.createStep = CreateStep.DETAILS;
@@ -99,7 +102,7 @@ public final class ChatWizard implements Listener {
             }
             case DETAILS -> {
                 if (message.isBlank()) {
-                    throw new IllegalArgumentException("详细内容不能为空。");
+                    throw new VoteException("error.details-empty");
                 }
                 session.details = message;
                 session.createStep = CreateStep.COMMANDS;
@@ -125,14 +128,14 @@ public final class ChatWizard implements Listener {
                         session.summary, session.details, session.commands, session.timeout, threshold);
                 VoteRecord record = voteService.createVote(player, input);
                 sessions.remove(player.getUniqueId());
-                player.sendMessage(Text.prefix() + Text.color("&a创建完成：&f" + record.summary()));
+                languageService.send(player, "wizard.create.done", "summary", record.summary());
             }
         }
     }
 
     private void handleEdit(Player player, Session session, String message) {
         VoteRecord record = voteStore.byId(session.voteId)
-                .orElseThrow(() -> new IllegalArgumentException("这个投票已经不存在。"));
+                .orElseThrow(() -> new VoteException("error.vote-missing"));
         CommandParsers.EditVoteInput input = switch (session.editField) {
             case SUMMARY -> new CommandParsers.EditVoteInput(record.id(), message, null, null, false, null, null);
             case DETAILS -> new CommandParsers.EditVoteInput(record.id(), null, message, null, false, null, null);
@@ -141,18 +144,18 @@ public final class ChatWizard implements Listener {
         };
         voteService.editVote(record, input);
         sessions.remove(player.getUniqueId());
-        player.sendMessage(Text.prefix() + Text.color("&a已更新投票：&f" + record.summary()));
+        languageService.send(player, "wizard.edit.done", "summary", record.summary());
     }
 
     private void promptCreate(Player player, Session session) {
-        String message = switch (session.createStep) {
-            case SUMMARY -> "&e请输入投票标题/主题：";
-            case DETAILS -> "&e请输入详细内容：";
-            case COMMANDS -> "&e请输入通过后由控制台执行的命令，不用加 &f/&e，用 &f; &e分隔；输入 &fnone &e跳过：";
-            case TIMEOUT -> "&e请输入截止时间，例如 &f30m&e、&f1.5h&e、&f2d&e；输入 &fnone &e表示不自动截止：";
-            case THRESHOLD -> "&e请输入 amount 通过条件，例如 &f1/2&e、&f10p&e，或 &fall&e：";
+        String key = switch (session.createStep) {
+            case SUMMARY -> "wizard.prompt.summary";
+            case DETAILS -> "wizard.prompt.details";
+            case COMMANDS -> "wizard.prompt.commands";
+            case TIMEOUT -> "wizard.prompt.timeout";
+            case THRESHOLD -> "wizard.prompt.threshold";
         };
-        player.sendMessage(Text.prefix() + Text.color(message));
+        languageService.send(player, key);
     }
 
     public enum EditField {

@@ -4,6 +4,8 @@ import com.github.bentianjia.vote.command.VoteCommand;
 import com.github.bentianjia.vote.gui.VoteMenu;
 import com.github.bentianjia.vote.service.ChatWizard;
 import com.github.bentianjia.vote.service.FakePlayerDetector;
+import com.github.bentianjia.vote.service.LanguageService;
+import com.github.bentianjia.vote.service.PlaceholderService;
 import com.github.bentianjia.vote.service.PermissionService;
 import com.github.bentianjia.vote.service.RemovalService;
 import com.github.bentianjia.vote.service.VoteService;
@@ -15,6 +17,7 @@ public final class VotePlugin extends JavaPlugin {
     private VoteStore voteStore;
     private VoteService voteService;
     private PermissionService permissionService;
+    private LanguageService languageService;
     private VoteMenu voteMenu;
 
     @Override
@@ -22,16 +25,19 @@ public final class VotePlugin extends JavaPlugin {
         saveDefaultConfig();
 
         FakePlayerDetector fakePlayerDetector = new FakePlayerDetector(this);
+        PlaceholderService placeholderService = new PlaceholderService(this);
+        languageService = new LanguageService(this, placeholderService);
         permissionService = new PermissionService(this);
         voteStore = new VoteStore(this);
         voteStore.load();
 
-        voteService = new VoteService(this, voteStore, fakePlayerDetector);
-        RemovalService removalService = new RemovalService(voteStore);
-        ChatWizard chatWizard = new ChatWizard(this, voteService, voteStore);
-        voteMenu = new VoteMenu(this, voteStore, voteService, permissionService, chatWizard, removalService);
+        voteService = new VoteService(voteStore, fakePlayerDetector, languageService, placeholderService);
+        RemovalService removalService = new RemovalService(voteStore, languageService);
+        ChatWizard chatWizard = new ChatWizard(this, voteService, voteStore, languageService);
+        voteMenu = new VoteMenu(voteStore, voteService, permissionService, chatWizard, removalService, languageService);
 
-        VoteCommand voteCommand = new VoteCommand(this, voteStore, voteService, voteMenu, permissionService, removalService);
+        VoteCommand voteCommand = new VoteCommand(voteStore, voteService, voteMenu, permissionService, removalService,
+                languageService);
         PluginCommand command = getCommand("vote");
         if (command != null) {
             command.setExecutor(voteCommand);
@@ -55,5 +61,8 @@ public final class VotePlugin extends JavaPlugin {
     public VoteMenu voteMenu() {
         return voteMenu;
     }
-}
 
+    public LanguageService languageService() {
+        return languageService;
+    }
+}

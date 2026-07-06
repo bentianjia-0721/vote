@@ -14,7 +14,7 @@ public final class DurationParser {
 
     public static Duration parse(String raw) {
         if (raw == null || raw.isBlank()) {
-            throw new IllegalArgumentException("缺少超时时间。");
+            throw new VoteException("error.timeout-missing");
         }
         String value = raw.trim().toLowerCase(Locale.ROOT);
         Matcher matcher = PART.matcher(value);
@@ -22,17 +22,17 @@ public final class DurationParser {
         BigDecimal seconds = BigDecimal.ZERO;
         while (matcher.find()) {
             if (matcher.start() != index) {
-                throw new IllegalArgumentException("无法识别超时时间：" + raw);
+                throw new VoteException("error.timeout-unrecognized", "value", raw);
             }
             BigDecimal number = new BigDecimal(matcher.group(1));
             if (number.signum() <= 0) {
-                throw new IllegalArgumentException("超时时间必须大于 0。");
+                throw new VoteException("error.timeout-positive");
             }
             seconds = seconds.add(number.multiply(BigDecimal.valueOf(unitSeconds(matcher.group(2)))));
             index = matcher.end();
         }
         if (index != value.length() || seconds.signum() <= 0) {
-            throw new IllegalArgumentException("超时时间格式示例：30m、1.5h、2d、1mo。");
+            throw new VoteException("error.timeout-format");
         }
         long wholeSeconds = seconds.setScale(0, java.math.RoundingMode.CEILING).longValueExact();
         return Duration.ofSeconds(wholeSeconds);
@@ -46,8 +46,7 @@ public final class DurationParser {
             case "h" -> 60L * 60L;
             case "m" -> 60L;
             case "s" -> 1L;
-            default -> throw new IllegalArgumentException("未知时间单位：" + unit);
+            default -> throw new VoteException("error.timeout-unit", "unit", unit);
         };
     }
 }
-

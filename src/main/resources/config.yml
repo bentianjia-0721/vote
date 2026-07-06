@@ -12,6 +12,14 @@ menu:
   title-prefix: '&8投票'
   page-size: 28
 
+language:
+  # Built-in languages: en_us, zh_cn, es_es, fr_fr, ru_ru, ar_sa
+  default: zh_cn
+  auto-detect: true
+
+placeholderapi:
+  enabled: true
+
 vote:
   check-expired-every-seconds: 30
   min-admin-op-level: 2

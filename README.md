@@ -2,8 +2,9 @@
 
 Language: **English** | [简体中文](README.zh-CN.md)
 
-![Paper](https://img.shields.io/badge/Paper-1.21.4-2ea44f)
+![Paper](https://img.shields.io/badge/Paper-1.21.4--1.21.11-2ea44f)
 ![Java](https://img.shields.io/badge/Java-21-f89820)
+![PlaceholderAPI](https://img.shields.io/badge/PlaceholderAPI-supported-ff69b4)
 ![Status](https://img.shields.io/badge/status-ready-blue)
 
 Vote is a simple Paper voting plugin for Minecraft servers. Players can vote in a GUI or with commands, all vote records are saved permanently, and approved votes can run server commands automatically.
@@ -17,6 +18,9 @@ Vote is a simple Paper voting plugin for Minecraft servers. Players can vote in 
 - Optional expiry: `timeout:30m`, `timeout:1.5h`, or `timeout:2d`.
 - Approved votes dispatch `command:` as console commands, compatible with EssentialsX-style commands.
 - Fake-player exclusion through `vote.fake`, metadata keys, and configured name patterns.
+- Automatic language detection from each player's Minecraft locale.
+- Built-in language support for English, Simplified Chinese, Spanish, French, Russian, and Arabic.
+- Optional PlaceholderAPI support for plugin messages, GUI text, vote details, and approved commands.
 
 ## Commands
 
@@ -67,11 +71,12 @@ Commands after `command:` do not need `/`. If `/eco give Steve 100` is entered b
 Build output:
 
 ```text
-build\libs\Vote-1.0.1.jar
+build\libs\Vote-1.1.0.jar
 ```
 
 ## Requirements
 
-- Paper `1.21.4`
+- Paper `1.21.4` to `1.21.11`
 - Java `21+`
+- PlaceholderAPI is optional.
 

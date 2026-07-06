@@ -2,8 +2,9 @@
 
 语言：[English](README.md) | **简体中文**
 
-![Paper](https://img.shields.io/badge/Paper-1.21.4-2ea44f)
+![Paper](https://img.shields.io/badge/Paper-1.21.4--1.21.11-2ea44f)
 ![Java](https://img.shields.io/badge/Java-21-f89820)
+![PlaceholderAPI](https://img.shields.io/badge/PlaceholderAPI-supported-ff69b4)
 ![Status](https://img.shields.io/badge/status-ready-blue)
 
 Vote 是一个简洁的 Paper 投票插件。玩家可以通过 GUI 或命令投票，投票记录会永久保存，投票通过后可自动执行服务器命令。
@@ -17,6 +18,9 @@ Vote 是一个简洁的 Paper 投票插件。玩家可以通过 GUI 或命令投
 - 支持 `timeout:30m`、`timeout:1.5h`、`timeout:2d` 自动截止。
 - 通过后由控制台执行 `command:` 命令，兼容 EssentialsX 等 Bukkit 命令拓展。
 - 支持排除假人：`vote.fake` 权限、metadata key、名称正则均可配置。
+- 自动识别玩家 Minecraft 客户端语言并切换提示文本。
+- 内置支持英语、简体中文、西班牙语、法语、俄语、阿拉伯语。
+- 支持 PlaceholderAPI，可在插件提示、GUI 文本、投票详情、通过后命令中解析 PAPI 占位符。
 
 ## 命令
 
@@ -67,11 +71,12 @@ Vote 是一个简洁的 Paper 投票插件。玩家可以通过 GUI 或命令投
 构建产物：
 
 ```text
-build\libs\Vote-1.0.1.jar
+build\libs\Vote-1.1.0.jar
 ```
 
 ## 运行环境
 
-- Paper `1.21.4`
+- Paper `1.21.4` 到 `1.21.11`
 - Java `21+`
+- PlaceholderAPI 为可选依赖。
 

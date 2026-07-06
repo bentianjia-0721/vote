@@ -15,7 +15,7 @@ public final class CommandParsers {
 
     public static CreateVoteInput parseCreate(String[] args) {
         if (args.length < 2) {
-            throw new IllegalArgumentException(createUsage());
+            throw new VoteException("usage.create");
         }
 
         Map<Field, String> fields = parseFields(args, 1);
@@ -34,15 +34,15 @@ public final class CommandParsers {
 
     public static EditVoteInput parseEdit(String[] args) {
         if (args.length < 3) {
-            throw new IllegalArgumentException(editUsage());
+            throw new VoteException("usage.edit");
         }
         int firstField = firstFieldIndex(args, 1);
         if (firstField < 0) {
-            throw new IllegalArgumentException("请指定要编辑的字段，例如 summary:新标题、command:none。");
+            throw new VoteException("error.edit-fields-required");
         }
         String target = Text.join(args, 1, firstField);
         if (target.isBlank()) {
-            throw new IllegalArgumentException("缺少要编辑的标题或 ID。");
+            throw new VoteException("error.edit-target-missing");
         }
 
         Map<Field, String> fields = parseFields(args, firstField);
@@ -92,7 +92,7 @@ public final class CommandParsers {
             if (marker != null) {
                 current = marker.field();
                 if (builders.containsKey(current)) {
-                    throw new IllegalArgumentException("字段重复：" + current.primaryName());
+                    throw new VoteException("error.duplicate-field", "field", current.primaryName());
                 }
                 builders.put(current, new StringBuilder());
                 if (!marker.inlineValue().isBlank()) {
@@ -102,7 +102,7 @@ public final class CommandParsers {
             }
 
             if (current == null) {
-                throw new IllegalArgumentException("缺少字段引导。请使用 summary:、details:、command:、timeout:、amount:。");
+                throw new VoteException("error.field-marker-missing");
             }
             StringBuilder builder = builders.get(current);
             if (builder.length() > 0) {
@@ -115,7 +115,7 @@ public final class CommandParsers {
         for (Map.Entry<Field, StringBuilder> entry : builders.entrySet()) {
             String value = entry.getValue().toString().trim();
             if (value.isBlank()) {
-                throw new IllegalArgumentException(entry.getKey().primaryName() + " 后面的内容不能为空。");
+                throw new VoteException("error.field-value-empty", "field", entry.getKey().primaryName());
             }
             result.put(entry.getKey(), value);
         }
@@ -125,7 +125,7 @@ public final class CommandParsers {
     private static String required(Map<Field, String> fields, Field field, String label) {
         String value = fields.get(field);
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("缺少必填字段 " + label + "。");
+            throw new VoteException("error.required-field", "field", label);
         }
         return value;
     }
